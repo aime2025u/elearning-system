@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage course — EduSpark</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <div id="courseHead"></div>
+
+  <div class="card" style="margin:20px 0;">
+    <h3>Add a lesson</h3>
+    <form id="lessonForm" style="margin-top:12px;">
+      <div class="form-group">
+        <label>Lesson title</label>
+        <input type="text" name="title" required placeholder="e.g. Variables and data types">
+      </div>
+      <div class="form-group">
+        <label>Content</label>
+        <textarea name="content" rows="4" placeholder="Lesson text or notes"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Position (order in the course)</label>
+        <input type="number" name="position" value="1" min="1">
+      </div>
+      <button class="btn" type="submit">Add lesson</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Lessons</h3>
+    <div id="lessonList" class="lesson-list" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const courseId = params.get('id');
+
+async function load() {
+  await requireUser(['instructor', 'admin']);
+  await initNav('dashboard');
+  const { course, lessons } = await api('/courses/' + courseId);
+
+  document.getElementById('courseHead').innerHTML = `<h1>${course.title}</h1><p>Manage lessons for this course.</p>`;
+
+  document.getElementById('lessonList').innerHTML = lessons.length ? lessons.map(l => `
+    <div class="lesson-item">
+      <span>${l.position}. ${l.title}</span>
+      <button class="btn danger" data-id="${l.id}" style="padding:6px 10px;">Delete</button>
+    </div>
+  `).join('') : '<p>No lessons yet — add one above.</p>';
+
+  document.querySelectorAll('.lesson-item button').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await api('/lessons/' + btn.dataset.id, { method: 'DELETE' });
+      load();
+    });
+  });
+}
+
+document.getElementById('lessonForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  await api('/lessons', {
+    method: 'POST',
+    body: {
+      course_id: Number(courseId),
+      title: form.get('title'),
+      content: form.get('content'),
+      position: Number(form.get('position')) || 1
+    }
+  });
+  e.target.reset();
+  load();
+});
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSpark — Course catalog</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <h1>Course catalog</h1>
+  <p>Browse every course on EduSpark and enroll to start learning.</p>
+  <div id="courseGrid" class="grid" style="margin-top:20px;"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let currentUser = null;
+
+async function loadCourses() {
+  currentUser = await initNav('courses');
+  const { courses } = await api('/courses');
+  const grid = document.getElementById('courseGrid');
+
+  if (!courses.length) {
+    grid.innerHTML = `<div class="empty-state">No courses yet. Check back soon.</div>`;
+    return;
+  }
+
+  grid.innerHTML = courses.map(c => `
+    <div class="card course-card">
+      <h3>${c.title}</h3>
+      <p>${c.description || 'No description yet.'}</p>
+      <div class="meta">By ${c.instructor_name}</div>
+      <a class="btn" href="/course.html?id=${c.id}">View course</a>
+    </div>
+  `).join('');
+}
+
+loadCourses();
+</script>
+</body>
+</html>

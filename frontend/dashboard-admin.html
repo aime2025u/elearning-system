@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — EduSpark</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <h1>Admin panel</h1>
+  <p>Platform-wide overview and user management.</p>
+
+  <div id="stats" class="stat-row"></div>
+
+  <div class="card">
+    <h3>Users</h3>
+    <table style="margin-top:10px;">
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+      <tbody id="userRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+async function load() {
+  await requireUser(['admin']);
+  await initNav('dashboard');
+
+  const stats = await api('/users/stats/summary');
+  document.getElementById('stats').innerHTML = `
+    <div class="card stat-card"><div class="num">${stats.userCount}</div><p>Users</p></div>
+    <div class="card stat-card"><div class="num">${stats.courseCount}</div><p>Courses</p></div>
+    <div class="card stat-card"><div class="num">${stats.enrollmentCount}</div><p>Enrollments</p></div>
+  `;
+
+  const { users } = await api('/users');
+  document.getElementById('userRows').innerHTML = users.map(u => `
+    <tr>
+      <td>${u.name}</td>
+      <td>${u.email}</td>
+      <td>
+        <select data-id="${u.id}" class="roleSelect" style="width:auto; padding:6px 8px;">
+          ${['student','instructor','admin'].map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
+        </select>
+      </td>
+      <td>${new Date(u.created_at).toLocaleDateString()}</td>
+      <td><button class="btn danger" data-id="${u.id}" style="padding:6px 10px;">Delete</button></td>
+    </tr>
+  `).join('');
+
+  document.querySelectorAll('.roleSelect').forEach(sel => {
+    sel.addEventListener('change', async () => {
+      await api(`/users/${sel.dataset.id}/role`, { method: 'PUT', body: { role: sel.value } });
+    });
+  });
+
+  document.querySelectorAll('#userRows button[data-id]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Delete this user?')) return;
+      await api('/users/' + btn.dataset.id, { method: 'DELETE' });
+      load();
+    });
+  });
+}
+load();
+</script>
+</body>
+</html>

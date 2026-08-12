@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teaching — EduSpark</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <h1>Teaching</h1>
+  <p>Create and manage your courses and lessons.</p>
+
+  <div class="card" style="margin:20px 0;">
+    <h3>Create a new course</h3>
+    <form id="courseForm" style="margin-top:12px;">
+      <div class="form-group">
+        <label>Title</label>
+        <input type="text" name="title" required placeholder="e.g. Intro to Python">
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea name="description" rows="2" placeholder="What will students learn?"></textarea>
+      </div>
+      <button class="btn" type="submit">Create course</button>
+    </form>
+  </div>
+
+  <div id="courseList" class="grid"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+async function load() {
+  await requireUser(['instructor', 'admin']);
+  await initNav('dashboard');
+  const { courses } = await api('/courses/mine/list');
+  const list = document.getElementById('courseList');
+
+  if (!courses.length) {
+    list.innerHTML = `<div class="empty-state">You haven't created any courses yet.</div>`;
+    return;
+  }
+
+  list.innerHTML = courses.map(c => `
+    <div class="card course-card">
+      <h3>${c.title}</h3>
+      <p>${c.description || ''}</p>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <a class="btn secondary" href="/course-edit.html?id=${c.id}">Manage lessons</a>
+        <a class="btn secondary" href="/course.html?id=${c.id}">Preview</a>
+        <button class="btn danger" data-id="${c.id}" data-action="delete">Delete</button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-action="delete"]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Delete this course and all its lessons?')) return;
+      await api('/courses/' + btn.dataset.id, { method: 'DELETE' });
+      load();
+    });
+  });
+}
+
+document.getElementById('courseForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  await api('/courses', { method: 'POST', body: { title: form.get('title'), description: form.get('description') } });
+  e.target.reset();
+  load();
+});
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My learning — EduSpark</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <h1>My learning</h1>
+  <p>Courses you're enrolled in and your progress through each.</p>
+  <div id="courseGrid" class="grid" style="margin-top:20px;"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+async function load() {
+  await requireUser(['student']);
+  await initNav('dashboard');
+  const { courses } = await api('/enrollments/mine');
+  const grid = document.getElementById('courseGrid');
+
+  if (!courses.length) {
+    grid.innerHTML = `<div class="empty-state">You're not enrolled in any courses yet. <a href="/index.html">Browse the catalog</a>.</div>`;
+    return;
+  }
+
+  grid.innerHTML = courses.map(c => {
+    const pct = c.total_lessons ? Math.round((c.completed_lessons / c.total_lessons) * 100) : 0;
+    return `
+      <div class="card course-card">
+        <h3>${c.title}</h3>
+        <p>${c.description || ''}</p>
+        <div class="progress-bar"><span style="width:${pct}%"></span></div>
+        <div class="meta">${c.completed_lessons}/${c.total_lessons} lessons complete (${pct}%)</div>
+        <a class="btn" href="/course.html?id=${c.id}">Continue</a>
+      </div>
+    `;
+  }).join('');
+}
+load();
+</script>
+</body>
+</html>

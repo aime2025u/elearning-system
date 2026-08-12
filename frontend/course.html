@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course — EduSpark</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar" class="navbar"></div>
+
+<div class="container">
+  <div id="courseHead"></div>
+
+  <div class="sidebar-layout" style="margin-top:24px;">
+    <div>
+      <div class="card">
+        <h3>Lessons</h3>
+        <div id="lessonList" class="lesson-list" style="margin-top:10px;"></div>
+      </div>
+    </div>
+    <div>
+      <div id="lessonContent" class="card" style="min-height:220px;">
+        <p>Select a lesson to begin.</p>
+      </div>
+      <div id="quizSection" style="margin-top:20px;"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const courseId = params.get('id');
+let currentUser = null;
+let isEnrolled = false;
+
+async function loadCourse() {
+  currentUser = await initNav('courses');
+  const { course, lessons } = await api('/courses/' + courseId);
+
+  let enrolledIds = [];
+  if (currentUser && currentUser.role === 'student') {
+    const { courses } = await api('/enrollments/mine');
+    enrolledIds = courses.map(c => c.id);
+    isEnrolled = enrolledIds.includes(Number(courseId));
+  }
+
+  document.getElementById('courseHead').innerHTML = `
+    <h1>${course.title}</h1>
+    <p>${course.description || ''}</p>
+    <div class="meta" style="margin-bottom:14px;">Instructor: ${course.instructor_name}</div>
+    ${currentUser && currentUser.role === 'student'
+      ? (isEnrolled
+          ? `<span class="alert success" style="display:inline-block;">You're enrolled</span>`
+          : `<button class="btn" id="enrollBtn">Enroll in this course</button>`)
+      : ''}
+    ${!currentUser ? `<a class="btn" href="/login.html">Log in to enroll</a>` : ''}
+  `;
+
+  const enrollBtn = document.getElementById('enrollBtn');
+  if (enrollBtn) {
+    enrollBtn.addEventListener('click', async () => {
+      await api('/enrollments', { method: 'POST', body: { course_id: Number(courseId) } });
+      isEnrolled = true;
+      loadCourse();
+    });
+  }
+
+  let progressMap = {};
+  if (isEnrolled) {
+    const { progress } = await api('/progress/course/' + courseId);
+    progress.forEach(p => progressMap[p.lesson_id] = p.completed);
+  }
+
+  document.getElementById('lessonList').innerHTML = lessons.map(l => `
+    <div class="lesson-item ${progressMap[l.id] ? 'completed' : ''}">
+      <a href="#" data-id="${l.id}" class="lessonLink" style="font-weight:500;">${l.title}</a>
+      <span class="check ${progressMap[l.id] ? 'done' : ''}">${progressMap[l.id] ? '✓' : ''}</span>
+    </div>
+  `).join('') || '<p>No lessons published yet.</p>';
+
+  document.querySelectorAll('.lessonLink').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      openLesson(link.dataset.id);
+    });
+  });
+
+  if (isEnrolled) loadQuiz();
+}
+
+async function openLesson(lessonId) {
+  const box = document.getElementById('lessonContent');
+  try {
+    const { lesson } = await api('/lessons/' + lessonId);
+    box.innerHTML = `
+      <h3>${lesson.title}</h3>
+      <p>${lesson.content || ''}</p>
+      ${isEnrolled ? `<button class="btn" id="completeBtn">Mark as complete</button>` : ''}
+    `;
+    const btn = document.getElementById('completeBtn');
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        await api('/progress/complete', { method: 'POST', body: { lesson_id: Number(lessonId) } });
+        loadCourse();
+      });
+    }
+  } catch (err) {
+    box.innerHTML = `<div class="alert error">${err.message}</div>`;
+  }
+}
+
+async function loadQuiz() {
+  const { quiz, questions } = await api('/quizzes/course/' + courseId);
+  const section = document.getElementById('quizSection');
+  if (!quiz || !questions.length) { section.innerHTML = ''; return; }
+
+  section.innerHTML = `
+    <div class="card">
+      <h3>${quiz.title}</h3>
+      <form id="quizForm">
+        ${questions.map(q => `
+          <div class="quiz-question">
+            <p style="color:var(--text); font-weight:500;">${q.question}</p>
+            <div class="quiz-options">
+              ${['a','b','c','d'].map(opt => q['option_' + opt] ? `
+                <label><input type="radio" name="q${q.id}" value="${opt.toUpperCase()}"> ${q['option_' + opt]}</label>
+              ` : '').join('')}
+            </div>
+          </div>
+        `).join('')}
+        <button class="btn" type="submit">Submit quiz</button>
+      </form>
+      <div id="quizResult"></div>
+    </div>
+  `;
+
+  document.getElementById('quizForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const answers = {};
+    questions.forEach(q => {
+      const val = document.querySelector(`input[name="q${q.id}"]:checked`);
+      if (val) answers[q.id] = val.value;
+    });
+    const result = await api(`/quizzes/${quiz.id}/submit`, { method: 'POST', body: { answers } });
+    document.getElementById('quizResult').innerHTML =
+      `<div class="alert success" style="margin-top:14px;">Score: ${result.score} / ${result.total}</div>`;
+  });
+}
+
+loadCourse();
+</script>
+</body>
+</html>
